@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>3rd Grade: Tech Runner</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+    }
+    html, body {
+      touch-action: manipulation;
+      overscroll-behavior: none;
+    }
+    button, #gameArena {
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    input {
+      user-select: text !important;
+      -webkit-user-select: text !important;
+      pointer-events: auto !important;
+    }
+  </style>
+</head>
+<body class="bg-emerald-50 min-h-screen font-sans text-slate-800">
+
+  <div id="app" class="max-w-3xl mx-auto p-3 md:p-6"></div>
+
+  <script>
+    // ==================== GOOGLE FORM CONNECTION (2 COLUMNS) ====================
+    const GOOGLE_FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSeV9UY8q7MGy4hrPrz8S4guh5sr3gMSBWGj2oFe1a24Z3nEXA/formResponse";
+    const ENTRY_GRADE = "entry.698645312";
+    const ENTRY_STARS = "entry.463989325";
+
+    const GRADE_LABEL = "3rd Grade";
+    const REQUIRED_GRADE = 3;
+    const ACTIVITY_SLUG = "3-tech-runner";
+    const STATION_TITLE = "Tech Runner";
+    const CLASS_DIRECTORY = {
+      "3a3a": { classCode: "3a3a", className: "3rd Grade A", grade: 3 },
+      "3b3b": { classCode: "3b3b", className: "3rd Grade B", grade: 3 }
+    };
+    const ALLOWED_CODES = Object.keys(CLASS_DIRECTORY);
+
+    // ==================== IPAD / KEYBOARD WEB AUDIO SYNTHESIZER ====================
+    let audioCtx = null;
+
+    function unlockAudio() {
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+        const buffer = audioCtx.createBuffer(1, 1, 22050);
+        const source = audioCtx.createBufferSource();
+        source.buffer = buffer;
+        source.connect(audioCtx.destination);
+        source.start(0);
+      } catch (e) {}
+    }
+
+    window.addEventListener("pointerdown", unlockAudio, { passive: true });
+    window.addEventListener("touchstart", unlockAudio, { passive: true });
+    window.addEventListener("keydown", unlockAudio, { passive: true });
+
+    function playTone(type) {
+      try {
+        unlockAudio();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+
+        if (type === "jump") {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(320, now);
+          osc.frequency.exponentialRampToValueAtTime(680, now + 0.14);
+          gain.gain.setValueAtTime(0.24, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.15);
+        } else if (type === "collect") {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(660, now);
+          osc.frequency.setValueAtTime(1046.5, now + 0.06);
+          gain.gain.setValueAtTime(0.28, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.16);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.16);
+        } else if (type === "bonk") {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(175, now);
+          osc.frequency.linearRampToValueAtTime(85, now + 0.3);
+          gain.gain.setValueAtTime(0.3, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.32);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.32);
+        } else if (type === "star") {
+          [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+            const o = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            o.type = "triangle";
+            o.frequency.setValueAtTime(freq, now + idx * 0.09);
+            g.gain.setValueAtTime(0.28, now + idx * 0.09);
+            g.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.09 + 0.22);
+            o.connect(g);
+            g.connect(audioCtx.destination);
+            o.start(now + idx * 0.09);
+            o.stop(now + idx * 0.09 + 0.22);
+          });
+        } else if (type === "gameover") {
+          [330, 293.66, 261.63, 196].forEach((freq, idx) => {
+            const o = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            o.type = "sawtooth";
+            o.frequency.setValueAtTime(freq, now + idx * 0.14);
+            g.gain.setValueAtTime(0.22, now + idx * 0.14);
+            g.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.14 + 0.25);
+            o.connect(g);
+            g.connect(audioCtx.destination);
+            o.start(now + idx * 0.14);
+            o.stop(now + idx * 0.14 + 0.25);
+          });
+        }
+      } catch (e) {}
+    }
+
+    document.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      playTone("bonk");
+      if (session && !runState.gameOver && !runState.done && !runState.showingGuide) {
+        showRunnerToast("Use Left-Click on a computer, or Tap on a tablet!", false);
+      }
+    });
+
+    // ==================== SILENT GOOGLE FORM SUBMISSION (2 COLUMNS) ====================
+    let formSubmitted = false;
+
+    function submitResultToGoogleForm() {
+      if (formSubmitted) return;
+
+      formSubmitted = true;
+      const formData = new URLSearchParams();
+      formData.append(ENTRY_GRADE, GRADE_LABEL);
+      formData.append(ENTRY_STARS, String(runState.starsEarned));
+
+      fetch(GOOGLE_FORM_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: formData.toString()
+      }).catch(err => console.error("Form sync error:", err));
+    }
+
+    // ==================== SESSION & PROGRESS STATE (3A & 3B ONLY) ====================
+    let session = null;
+    try {
+      const saved = localStorage.getItem("csweek_g3_runner_session");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Number(parsed.grade) === REQUIRED_GRADE && ALLOWED_CODES.includes(parsed.classCode)) {
+          session = parsed;
+        } else {
+          localStorage.removeItem("csweek_g3_runner_session");
+        }
+      }
+    } catch (e) {}
+
+    let savedAttempt = null;
+    try {
+      savedAttempt = JSON.parse(localStorage.getItem("csweek_runner_attempt") || "null");
+    } catch (e) {}
+
+    function persistAttempt() {
+      try {
+        localStorage.setItem("csweek_runner_attempt", JSON.stringify({
+          lives: runState.lives,
+          starsEarned: runState.starsEarned,
+          levelIdx: runState.levelIdx,
+          gameOver: runState.gameOver,
+          done: runState.done
+        }));
+      } catch (e) {}
+    }
+
+    function recordLevelStar(levelNum) {
+      if (levelNum > runState.starsEarned) {
+        runState.starsEarned = levelNum;
+        persistAttempt();
+      }
+    }
+
+    function switchClass() {
+      if (!formSubmitted && runState.starsEarned > 0) {
+        submitResultToGoogleForm();
+      }
+      stopLoops();
+      try {
+        localStorage.removeItem("csweek_g3_runner_session");
+        localStorage.removeItem("csweek_runner_attempt");
+      } catch (e) {}
+      session = null;
+      savedAttempt = null;
+      formSubmitted = false;
+      runState = {
+        levelIdx: 0,
+        lives: 3,
+        starsEarned: 0,
+        playerY: 0,
+        velY: 0,
+        isJumping: false,
+        revealedCount: 0,
+        entities: [],
+        running: false,
+        showingGuide: true,
+        banner: null,
+        done: false,
+        gameOver: false,
+        loopId: null,
+        spawnId: null
+      };
+      renderApp();
+    }
+
+    // ==================== TECH COLLECTIBLES & NON-TECH OBSTACLES ====================
+    const TECH_ITEMS = [
+      { emoji: "🖥️", label: "MONITOR" },
+      { emoji: "🧠", label: "CPU" },
+      { emoji: "⌨️", label: "KEYBOARD" },
+      { emoji: "🎧", label: "HEADPHONES" },
+      { emoji: "🖱️", label: "MOUSE" },
+      { emoji: "💻", label: "CODE" },
+      { emoji: "💾", label: "DATA" },
+      { emoji: "🔌", label: "POWER" }
+    ];
+
+    const OBSTACLES = [
+      { emoji: "🍌", label: "BANANA" },
+      { emoji: "⚽", label: "SOCCER" },
+      { emoji: "🍕", label: "PIZZA" },
+      { emoji: "🧸", label: "TEDDY" },
+      { emoji: "🌵", label: "CACTUS" }
+    ];
+
+    const RUN_LEVELS = [
+      {
+        title: "Level 1: Secret Code #1",
+        phrase: ["C", "O", "D", "E", " ", "I", "S", " ", "F", "U", "N"],
+        hint: "💡 Clue: What we do in CS Week!",
+        speed: 0.72,
+        spawnMs: 1350
+      },
+      {
+        title: "Level 2: Secret Code #2",
+        phrase: ["C", "P", "U", " ", "I", "S", " ", "B", "R", "A", "I", "N"],
+        hint: "💡 Clue: The thinking chip inside a computer!",
+        speed: 0.90,
+        spawnMs: 1150
+      },
+      {
+        title: "Level 3: Master Tech Phrase",
+        phrase: ["I", "N", "P", "U", "T", " ", "O", "U", "T", "P", "U", "T"],
+        hint: "💡 Clue: Keyboard & Mouse vs. Monitor & Headphones!",
+        speed: 1.08,
+        spawnMs: 1000
+      }
+    ];
+
+    let runState = {
+      levelIdx: savedAttempt ? savedAttempt.levelIdx : 0,
+      lives: savedAttempt ? savedAttempt.lives : 3,
+      starsEarned: savedAttempt ? savedAttempt.starsEarned : 0,
+      playerY: 0,
+      velY: 0,
+      isJumping: false,
+      revealedCount: 0,
+      entities: [],
+      running: false,
+      showingGuide: true,
+      banner: null,
+      done: savedAttempt ? savedAttempt.done : false,
+      gameOver: savedAttempt ? savedAttempt.gameOver : false,
+      loopId: null,
+      spawnId: null
+    };
+
+    function getLetterCount(phraseArr) {
+      return phraseArr.filter(ch => ch !== " ").length;
+    }
+
+    function stopLoops() {
+      if (runState.loopId) cancelAnimationFrame(runState.loopId);
+      if (runState.spawnId) clearInterval(runState.spawnId);
+      runState.running = false;
+    }
+
+    function beginFromGuide() {
+      unlockAudio();
+      playTone("jump");
+      runState.showingGuide = false;
+      startRunLevel(runState.levelIdx);
+    }
+
+    function openGuideModal() {
+      stopLoops();
+      runState.showingGuide = true;
+      renderVisualGuide();
+    }
+
+    function triggerJump(e) {
+      if (e && e.cancelable) e.preventDefault();
+      if (!runState.running || runState.showingGuide || runState.gameOver || runState.done) return;
+
+      const pad = document.getElementById("ipadJumpBar");
+      if (pad) {
+        pad.classList.add("translate-y-1.5", "bg-amber-500", "shadow-inner");
+        setTimeout(() => {
+          pad.classList.remove("translate-y-1.5", "bg-amber-500", "shadow-inner");
+        }, 140);
+      }
+
+      if (!runState.isJumping) {
+        playTone("jump");
+        runState.isJumping = true;
+        runState.velY = 14.5;
+      }
+    }
+
+    function renderPhraseSlots() {
+      const box = document.getElementById("phraseSlots");
+      if (!box) return;
+      const lvl = RUN_LEVELS[runState.levelIdx];
+      let letterIdx = 0;
+
+      box.innerHTML = lvl.phrase.map(ch => {
+        if (ch === " ") {
+          return `<span class="w-3 md:w-5"></span>`;
+        }
+        const unlocked = letterIdx < runState.revealedCount;
+        letterIdx++;
+        if (unlocked) {
+          return `<span class="w-7 h-9 md:w-9 md:h-11 bg-amber-400 border-2 border-amber-600 text-slate-950 font-black text-base md:text-xl rounded-lg flex items-center justify-center shadow-sm transform scale-105 transition">${ch}</span>`;
+        }
+        return `<span class="w-7 h-9 md:w-9 md:h-11 bg-emerald-900/40 border-2 border-dashed border-emerald-300/70 text-emerald-200/60 font-extrabold text-sm rounded-lg flex items-center justify-center">?</span>`;
+      }).join("");
+    }
+
+    function startRunLevel(idx) {
+      stopLoops();
+      const lvl = RUN_LEVELS[idx];
+      const totalLetters = getLetterCount(lvl.phrase);
+
+      runState.levelIdx = idx;
+      runState.playerY = 0;
+      runState.velY = 0;
+      runState.isJumping = false;
+      runState.revealedCount = 0;
+      runState.entities = [];
+      runState.running = true;
+      runState.banner = null;
+      persistAttempt();
+      renderRunnerGame();
+      renderPhraseSlots();
+
+      if (document.activeElement && document.activeElement.tagName === "BUTTON") {
+        document.activeElement.blur();
+      }
+
+      let spawnToggle = 0;
+      const spawnEntity = () => {
+        if (!runState.running) return;
+        spawnToggle++;
+        const isTech = (spawnToggle % 2 === 1) ? (Math.random() < 0.72) : (Math.random() < 0.42);
+        const pool = isTech ? TECH_ITEMS : OBSTACLES;
+        const chosen = pool[Math.floor(Math.random() * pool.length)];
+        const heightOffset = isTech && Math.random() < 0.48 ? 78 : 0;
+
+        runState.entities.push({
+          id: Math.random().toString(36).slice(2),
+          x: 106,
+          y: heightOffset,
+          isTech,
+          emoji: chosen.emoji,
+          label: chosen.label
+        });
+      };
+
+      spawnEntity();
+      runState.spawnId = setInterval(spawnEntity, lvl.spawnMs);
+
+      let lastTime = performance.now();
+      const tick = (now) => {
+        if (!runState.running) return;
+        const dt = Math.min(2.2, (now - lastTime) / 16.67);
+        lastTime = now;
+
+        if (runState.isJumping || runState.playerY > 0) {
+          runState.playerY += runState.velY * dt;
+          runState.velY -= 0.78 * dt;
+          if (runState.playerY <= 0) {
+            runState.playerY = 0;
+            runState.velY = 0;
+            runState.isJumping = false;
+          }
+        }
+
+        const playerEl = document.getElementById("runnerBot");
+        if (playerEl) {
+          playerEl.style.bottom = (44 + runState.playerY) + "px";
+        }
+
+        const nextEntities = [];
+        for (const ent of runState.entities) {
+          ent.x -= lvl.speed * dt;
+
+          const hitX = Math.abs(ent.x - 16) < 7.5;
+          const hitY = Math.abs(runState.playerY - ent.y) < 42;
+
+          if (hitX && hitY) {
+            if (ent.isTech) {
+              playTone("collect");
+              runState.revealedCount = Math.min(totalLetters, runState.revealedCount + 1);
+              renderPhraseSlots();
+              showRunnerToast(`✅ +1 Letter! (${ent.label})`, true);
+
+              if (runState.revealedCount >= totalLetters) {
+                stopLoops();
+                playTone("star");
+                recordLevelStar(runState.levelIdx + 1);
+                const fullPhrase = lvl.phrase.join("");
+                if (runState.levelIdx < RUN_LEVELS.length - 1) {
+                  runState.banner = {
+                    phrase: fullPhrase,
+                    text: "⭐ Secret Phrase Unlocked! Next level..."
+                  };
+                  renderRunnerGame();
+                  renderPhraseSlots();
+                  setTimeout(() => startRunLevel(runState.levelIdx + 1), 1900);
+                } else {
+                  runState.done = true;
+                  persistAttempt();
+                  submitResultToGoogleForm();
+                  renderRunnerGame();
+                }
+                return;
+              }
+            } else {
+              runState.lives = Math.max(0, runState.lives - 1);
+              persistAttempt();
+              updateHeartsDisplay();
+
+              if (runState.lives <= 0) {
+                stopLoops();
+                playTone("gameover");
+                runState.gameOver = true;
+                persistAttempt();
+                submitResultToGoogleForm();
+                renderRunnerGame();
+                return;
+              } else {
+                playTone("bonk");
+                showRunnerToast(`💥 Jump over ${ent.label}! (-1 ❤️ | ${runState.lives} left)`, false);
+              }
+            }
+            continue;
+          }
+
+          if (ent.x > -12) {
+            nextEntities.push(ent);
+          }
+        }
+        runState.entities = nextEntities;
+
+        const layer = document.getElementById("entityLayer");
+        if (layer) {
+          layer.innerHTML = runState.entities.map(ent => {
+            const cardStyle = ent.isTech
+              ? "bg-white border-emerald-500 text-emerald-950"
+              : "bg-rose-100 border-rose-500 text-rose-900";
+            return `
+              <div style="left:${ent.x}%; bottom:${44 + ent.y}px; transform:translateX(-50%);"
+                class="absolute ${cardStyle} border-2 rounded-2xl px-2 py-1 shadow-md flex flex-col items-center w-20 pointer-events-none">
+                <span class="text-2xl leading-none">${ent.emoji}</span>
+                <span class="text-[9px] font-black tracking-tight mt-0.5">${ent.label}</span>
+              </div>`;
+          }).join("");
+        }
+
+        runState.loopId = requestAnimationFrame(tick);
+      };
+
+      runState.loopId = requestAnimationFrame(tick);
+    }
+
+    function updateHeartsDisplay() {
+      const box = document.getElementById("topHearts");
+      if (!box) return;
+      box.innerHTML = [1, 2, 3].map(n =>
+        `<span class="text-xl md:text-2xl transition">${n <= runState.lives ? '❤️' : '🖤'}</span>`
+      ).join("");
+    }
+
+    function showRunnerToast(msg, ok) {
+      const toast = document.getElementById("runnerToast");
+      if (!toast) return;
+      toast.textContent = msg;
+      toast.className = `text-center text-xs font-extrabold py-1 px-3 rounded-full transition ${ok ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"}`;
+    }
+
+    function renderTopBar(showRulesBtn = false) {
+      const starIcons = [1, 2, 3].map(n =>
+        `<span class="text-xl md:text-2xl ${n <= runState.starsEarned ? 'opacity-100 scale-110' : 'opacity-25 grayscale'} transition">⭐</span>`
+      ).join("");
+
+      const heartIcons = [1, 2, 3].map(n =>
+        `<span class="text-xl md:text-2xl transition">${n <= runState.lives ? '❤️' : '🖤'}</span>`
+      ).join("");
+
+      const rulesButton = showRulesBtn
+        ? `<button type="button" tabindex="-1" onclick="openGuideModal()" class="text-xs font-extrabold text-emerald-700 bg-emerald-100 hover:bg-emerald-200 px-2.5 py-1 rounded-lg border border-emerald-300">❓ Rules</button>`
+        : "";
+
+      return `
+        <div class="bg-white rounded-2xl shadow-sm px-3 md:px-4 py-2.5 mb-2.5 flex flex-wrap items-center justify-between gap-2 border-2 border-emerald-200">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-xs font-extrabold uppercase tracking-wider bg-amber-100 text-amber-800 px-3 py-1 rounded-full">
+              ${session.className}
+            </span>
+            <span class="text-xs font-bold bg-sky-100 text-sky-800 px-2.5 py-1 rounded-full">
+              📱 Tap on Tablet | 🖱️ Left-Click / Space on Computer
+            </span>
+          </div>
+          <div class="flex items-center gap-2">
+            <div id="topHearts" class="flex items-center gap-0.5 bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-xl" title="Lives Remaining">
+              ${heartIcons}
+            </div>
+            <div class="flex items-center gap-0.5 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-xl" title="Stars Earned">
+              ${starIcons}
+            </div>
+            ${rulesButton}
+            <button type="button" tabindex="-1" onclick="switchClass()" class="text-xs font-bold text-slate-400 hover:text-rose-500 px-2 py-1 rounded-lg border border-slate-200">
+              Exit
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderVisualGuide() {
+      document.getElementById("app").innerHTML = `
+        ${renderTopBar(false)}
+        <div class="bg-white rounded-3xl shadow-xl p-5 md:p-7 border-4 border-emerald-500">
+          <div class="text-center mb-5">
+            <span class="inline-block bg-amber-100 text-amber-800 font-extrabold text-xs uppercase tracking-wider px-3 py-1 rounded-full mb-1">
+              How To Play • Read First!
+            </span>
+            <h1 class="text-2xl md:text-3xl font-black text-slate-800">🤖 Tech Runner Mission</h1>
+            <p class="text-slate-600 text-sm md:text-base font-medium mt-1">
+              Unlock all <strong>3 Secret Computer Phrases</strong> without losing your <strong>3 ❤️ Lives</strong>!
+            </p>
+          </div>
+
+          <div class="grid md:grid-cols-2 gap-4 mb-5">
+            <!-- Step 1: Collect Tech -->
+            <div class="bg-emerald-50 border-3 border-emerald-400 rounded-2xl p-4 text-center">
+              <div class="inline-block bg-emerald-600 text-white font-extrabold text-xs uppercase px-3 py-1 rounded-full mb-2">
+                ✅ 1. COLLECT TECH = +1 LETTER
+              </div>
+              <p class="text-xs md:text-sm font-bold text-emerald-950 mb-3">
+                Touch green <strong>Computer Parts</strong> to reveal secret letters!
+              </p>
+              <div class="flex flex-wrap justify-center gap-1.5">
+                <span class="bg-white border-2 border-emerald-500 rounded-xl px-2 py-1 text-xs font-black">🖥️ MONITOR</span>
+                <span class="bg-white border-2 border-emerald-500 rounded-xl px-2 py-1 text-xs font-black">🧠 CPU</span>
+                <span class="bg-white border-2 border-emerald-500 rounded-xl px-2 py-1 text-xs font-black">⌨️ KEYBOARD</span>
+                <span class="bg-white border-2 border-emerald-500 rounded-xl px-2 py-1 text-xs font-black">🎧 HEADPHONES</span>
+                <span class="bg-white border-2 border-emerald-500 rounded-xl px-2 py-1 text-xs font-black">🖱️ MOUSE</span>
+              </div>
+              <div class="mt-3 flex items-center justify-center gap-1 text-xs font-black text-emerald-800">
+                <span class="w-6 h-7 bg-emerald-800 text-white rounded flex items-center justify-center">?</span>
+                <span>➡️</span>
+                <span class="w-6 h-7 bg-amber-400 border border-amber-600 text-slate-900 rounded flex items-center justify-center">C</span>
+                <span class="w-6 h-7 bg-amber-400 border border-amber-600 text-slate-900 rounded flex items-center justify-center">P</span>
+                <span class="w-6 h-7 bg-amber-400 border border-amber-600 text-slate-900 rounded flex items-center justify-center">U</span>
+              </div>
+            </div>
+
+            <!-- Step 2: Jump Over Non-Tech -->
+            <div class="bg-rose-50 border-3 border-rose-400 rounded-2xl p-4 text-center">
+              <div class="inline-block bg-rose-600 text-white font-extrabold text-xs uppercase px-3 py-1 rounded-full mb-2">
+                🚫 2. JUMP OVER NON-TECH!
+              </div>
+              <p class="text-xs md:text-sm font-bold text-rose-950 mb-3">
+                Jump over red items! Hitting them costs <strong>-1 ❤️ Life</strong>!
+              </p>
+              <div class="flex flex-wrap justify-center gap-1.5">
+                <span class="bg-rose-100 border-2 border-rose-500 text-rose-950 rounded-xl px-2 py-1 text-xs font-black">🍌 BANANA</span>
+                <span class="bg-rose-100 border-2 border-rose-500 text-rose-950 rounded-xl px-2 py-1 text-xs font-black">⚽ SOCCER</span>
+                <span class="bg-rose-100 border-2 border-rose-500 text-rose-950 rounded-xl px-2 py-1 text-xs font-black">🍕 PIZZA</span>
+                <span class="bg-rose-100 border-2 border-rose-500 text-rose-950 rounded-xl px-2 py-1 text-xs font-black">🧸 TEDDY</span>
+                <span class="bg-rose-100 border-2 border-rose-500 text-rose-950 rounded-xl px-2 py-1 text-xs font-black">🌵 CACTUS</span>
+              </div>
+              <div class="mt-3 text-xs font-extrabold text-rose-700">
+                🤖 ⬆️ Leap right over them!
+              </div>
+            </div>
+          </div>
+
+          <!-- Step 3: Controls Visual -->
+          <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 mb-5 text-center">
+            <p class="text-xs font-extrabold uppercase tracking-wider text-amber-900 mb-2">
+              🕹️ 3. Two Easy Ways to Jump:
+            </p>
+            <div class="grid grid-cols-2 gap-3 max-w-md mx-auto">
+              <div class="bg-white border-2 border-amber-400 rounded-xl p-2.5 shadow-sm">
+                <div class="text-2xl mb-0.5">📱👆</div>
+                <div class="text-xs font-black text-slate-800">Tap on Tablet</div>
+                <div class="text-[11px] font-bold text-amber-700">"HIT HERE TO JUMP" Pad</div>
+              </div>
+              <div class="bg-white border-2 border-amber-400 rounded-xl p-2.5 shadow-sm">
+                <div class="text-2xl mb-0.5">🖱️⌨️</div>
+                <div class="text-xs font-black text-slate-800">Left-Click or Spacebar</div>
+                <div class="text-[11px] font-bold text-amber-700">On Computer / Chromebook</div>
+              </div>
+            </div>
+          </div>
+
+          <button type="button" onclick="beginFromGuide()"
+            class="w-full bg-amber-400 hover:bg-amber-500 active:scale-95 transition text-slate-950 font-black text-xl md:text-2xl py-4 rounded-2xl shadow-lg border-b-4 border-amber-600">
+            I'M READY — START RUNNING! 🏁
+          </button>
+        </div>
+      `;
+    }
+
+    function handleLoginSubmit(e) {
+      if (e) e.preventDefault();
+      playTone("jump");
+      const inputEl = document.getElementById("classCodeInput");
+      const errBox = document.getElementById("loginError");
+      const code = (inputEl ? inputEl.value : "").trim().toLowerCase();
+
+      if (!code) {
+        errBox.textContent = "Please type 3a3a or 3b3b first!";
+        errBox.classList.remove("hidden");
+        return;
+      }
+
+      const matchedClass = CLASS_DIRECTORY[code];
+      if (!matchedClass) {
+        playTone("bonk");
+        errBox.textContent = "Access denied! Only 3rd Grade A (3a3a) and 3rd Grade B (3b3b) can play this game.";
+        errBox.classList.remove("hidden");
+        return;
+      }
+
+      session = matchedClass;
+      try {
+        localStorage.setItem("csweek_g3_runner_session", JSON.stringify(session));
+      } catch (err) {}
+      runState.showingGuide = true;
+      renderVisualGuide();
+    }
+
+    function renderLoginScreen() {
+      document.getElementById("app").innerHTML = `
+        <div class="min-h-[85vh] flex items-center justify-center">
+          <div class="bg-white rounded-3xl shadow-xl max-w-md w-full p-7 border-4 border-amber-400">
+            <div class="text-center mb-5">
+              <div class="inline-block bg-emerald-100 text-emerald-800 font-extrabold text-xs uppercase tracking-wider px-3 py-1 rounded-full mb-2">
+                3rd Grade A & B • Station 3
+              </div>
+              <div class="text-6xl mb-2">🤖</div>
+              <h1 class="text-2xl md:text-3xl font-extrabold text-slate-800">${STATION_TITLE}</h1>
+              <p class="text-slate-600 text-sm font-medium mt-1">Collect <strong>Tech Parts</strong> to unlock secret words & jump over non-tech items!</p>
+              <div class="mt-3 bg-sky-50 border border-sky-200 rounded-xl p-2.5 text-xs font-bold text-sky-800">
+                📱 <strong>Tablet / Touch:</strong> Tap buttons with your finger<br>
+                🖱️ <strong>Computer / Chromebook:</strong> Left-click buttons or press Spacebar
+              </div>
+            </div>
+
+            <form id="loginForm" onsubmit="handleLoginSubmit(event)" class="space-y-4">
+              <div>
+                <label for="classCodeInput" class="block text-center text-sm font-bold text-slate-700 mb-2">
+                  Enter Your Class Code (3a3a or 3b3b)
+                </label>
+                <input id="classCodeInput" type="text" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="3a3a" required
+                  class="w-full text-center text-3xl font-extrabold tracking-widest uppercase px-4 py-4 rounded-2xl border-2 border-slate-300 focus:border-amber-500 focus:outline-none bg-white" />
+              </div>
+
+              <div id="loginError" class="hidden bg-rose-100 text-rose-700 font-bold text-sm p-3 rounded-xl text-center"></div>
+
+              <button id="loginBtn" type="submit"
+                class="w-full bg-amber-400 hover:bg-amber-500 active:scale-95 transition text-slate-900 font-extrabold text-xl py-4 rounded-2xl shadow-md">
+                Next: How to Play! ➡️
+              </button>
+            </form>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderRunnerGame() {
+      const app = document.getElementById("app");
+
+      if (runState.gameOver) {
+        app.innerHTML = renderTopBar(false) + `
+          <div class="bg-white rounded-3xl shadow-xl p-8 text-center border-4 border-rose-400 mt-4">
+            <div class="text-6xl mb-3">💔</div>
+            <h2 class="text-3xl font-extrabold text-slate-800">Out of Lives!</h2>
+            <p class="text-slate-600 font-medium mt-2">
+              Good run! You earned <strong>${runState.starsEarned} ${runState.starsEarned === 1 ? "star" : "stars"}</strong> for <span class="text-emerald-700 font-bold">${session.className}</span>.
+            </p>
+            <div class="text-4xl my-5 tracking-widest">${"⭐".repeat(runState.starsEarned) || "🤖"}</div>
+            <div class="bg-slate-100 text-slate-700 font-bold p-4 rounded-2xl">
+              Your earned stars have been sent! Move to the next QR station!
+            </div>
+          </div>`;
+        return;
+      }
+
+      if (runState.done) {
+        app.innerHTML = renderTopBar(false) + `
+          <div class="bg-white rounded-3xl shadow-xl p-8 text-center border-4 border-amber-400 mt-4">
+            <div class="text-6xl mb-3 animate-bounce">🏆</div>
+            <h2 class="text-3xl font-extrabold text-slate-800">Tech Runner Champion!</h2>
+            <p class="text-slate-600 font-medium mt-2">
+              You decoded all 3 secret CS phrases and earned <strong>3 stars</strong> for <span class="text-emerald-700 font-bold">${session.className}</span>!
+            </p>
+            <div class="text-4xl my-5 tracking-widest">⭐⭐⭐</div>
+            <div class="bg-emerald-50 text-emerald-800 font-bold p-4 rounded-2xl border border-emerald-200">
+              All 3 Grade 3 stations complete! Your 3 stars have been sent!
+            </div>
+          </div>`;
+        return;
+      }
+
+      const lvl = RUN_LEVELS[runState.levelIdx];
+      const overlay = runState.banner ? `
+        <div class="absolute inset-0 bg-slate-900/80 z-30 flex items-center justify-center p-5 rounded-3xl">
+          <div class="bg-white rounded-2xl p-6 text-center max-w-sm shadow-xl border-4 border-amber-400">
+            <div class="text-4xl mb-1">⭐</div>
+            <div class="text-xl font-black text-emerald-700 tracking-wider mb-1">"${runState.banner.phrase}"</div>
+            <p class="font-extrabold text-slate-700 text-sm">${runState.banner.text}</p>
+          </div>
+        </div>` : "";
+
+      app.innerHTML = `
+        ${renderTopBar(true)}
+
+        <div class="bg-emerald-700 text-white rounded-2xl p-3 mb-2.5 shadow-md border-2 border-emerald-800 text-center">
+          <div class="flex flex-wrap items-center justify-between gap-1 mb-1.5">
+            <span class="text-xs font-extrabold uppercase tracking-wider bg-emerald-900/60 px-2.5 py-0.5 rounded-full">${lvl.title}</span>
+            <span class="text-xs font-bold text-amber-300">${lvl.hint}</span>
+          </div>
+          <div id="phraseSlots" class="flex flex-wrap items-center justify-center gap-1 my-1"></div>
+        </div>
+
+        <div class="mb-2 flex justify-center">
+          <div id="runnerToast" class="text-center text-xs font-extrabold py-1 px-3 rounded-full bg-white text-slate-600 border border-slate-200">
+            Collect 🖥️ 🧠 ⌨️ 🎧 🖱️ • Jump over 🍌 ⚽ 🍕 🧸 🌵!
+          </div>
+        </div>
+
+        <div id="gameArena" onpointerdown="triggerJump(event)"
+          class="relative bg-gradient-to-b from-sky-200 via-emerald-100 to-emerald-200 rounded-3xl border-4 border-emerald-600 h-[270px] md:h-[300px] overflow-hidden shadow-inner cursor-pointer">
+          ${overlay}
+
+          <div class="absolute top-4 left-8 text-3xl opacity-50 pointer-events-none">☁️</div>
+          <div class="absolute top-8 right-14 text-4xl opacity-40 pointer-events-none">☁️</div>
+
+          <div id="entityLayer" class="absolute inset-0"></div>
+
+          <div id="runnerBot" style="left:16%; bottom:${44 + runState.playerY}px; transform:translateX(-50%);"
+            class="absolute w-14 h-14 bg-amber-400 border-4 border-amber-600 rounded-2xl shadow-lg flex items-center justify-center text-3xl z-20">
+            🤖
+          </div>
+
+          <div class="absolute bottom-0 inset-x-0 h-11 bg-emerald-600 border-t-4 border-emerald-700 flex items-center justify-around text-emerald-800/40 font-black text-xs tracking-widest">
+            <span>▪ ▪ ▪ ▪ ▪ ▪ ▪ ▪ ▪ ▪ ▪ ▪ ▪ ▪ ▪ ▪ ▪ ▪</span>
+          </div>
+        </div>
+
+        <!-- Dual Input: Physical Keyboard Spacebar + On-Screen Tactile Spacebar Pad -->
+        <div class="mt-3 px-1">
+          <button id="ipadJumpBar" type="button" tabindex="-1" onpointerdown="triggerJump(event)"
+            class="w-full h-24 md:h-28 bg-amber-400 hover:bg-amber-300 border-4 border-amber-600 border-b-8 rounded-3xl shadow-xl flex flex-col items-center justify-center cursor-pointer transition-all duration-75">
+            <div class="flex items-center gap-3 text-slate-950 font-black text-2xl md:text-3xl tracking-wide">
+              <span>⬆️</span>
+              <span>HIT HERE TO JUMP</span>
+              <span>⬆️</span>
+            </div>
+            <div class="mt-1.5 px-6 py-0.5 bg-amber-500/50 border-2 border-amber-700/40 rounded-lg text-[11px] font-extrabold uppercase tracking-wider text-amber-950">
+              Tap Pad (Tablet) OR Left-Click / Spacebar (Computer)
+            </div>
+          </button>
+        </div>`;
+    }
+
+    // Physical / Integrated iPad Keyboard Listener (Spacebar, Up Arrow, or W)
+    window.addEventListener("keydown", (e) => {
+      if (document.activeElement && document.activeElement.tagName === "INPUT") return;
+      if (e.code === "Space" || e.key === " " || e.keyCode === 32 || e.key === "ArrowUp" || e.key === "w" || e.key === "W") {
+        e.preventDefault();
+        if (!e.repeat) {
+          if (runState.showingGuide && session && !runState.gameOver && !runState.done) {
+            beginFromGuide();
+          } else {
+            triggerJump();
+          }
+        }
+      }
+    });
+
+    function renderApp() {
+      if (!session) {
+        renderLoginScreen();
+      } else if (runState.gameOver || runState.done) {
+        renderRunnerGame();
+      } else if (runState.showingGuide) {
+        renderVisualGuide();
+      } else {
+        startRunLevel(runState.levelIdx);
+      }
+    }
+
+    renderApp();
+  </script>
+</body>
+</html>
